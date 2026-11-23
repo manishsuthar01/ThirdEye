@@ -5,32 +5,24 @@ import { queueManager } from "../../lib/queue";
 export const createWebhookHandler = (adapter: WebhookAdapter) => {
     return async (req: Request, res: Response) => {
         try {
-            console.log(`\n---------------- [INCOMING WEBHOOK] ----------------`);
-            console.log(`Method:       ${req.method}`);
-            console.log(`Content-Type: ${req.headers["content-type"]}`);
-            console.log(`Event Header: ${req.headers["x-github-event"] || "None"}`);
-            console.log(`Delivery ID:  ${req.headers["x-github-delivery"] || "None"}`);
+            const eventType = req.headers["x-github-event"] || "webhook";
+            const deliveryId = (req.headers["x-github-delivery"] as string)?.slice(0, 8) || "unknown";
 
             const normalized = adapter.normalize(req);
             if (!normalized) {
-                console.log(`Status:       IGNORED (returned 200 OK)`);
-                console.log(`----------------------------------------------------\n`);
+                console.log(`[API] Webhook ${eventType} (${deliveryId}) — IGNORED`);
                 return res.status(200).json({ received: true, ignored: true });
             }
 
             const routingKey = adapter.getRoutingKey(req);
-            console.log(`Publishing to RabbitMQ: routingKey="${routingKey}"`);
-
-            // publish the RabbitMQ using the routing key
             const published = await queueManager.publishEvent(routingKey, normalized);
 
             if (!published) {
-                console.error(`[WebhookController] Failed to enqueue event to RabbitMQ`);
+                console.error(`[API] Failed to publish event (${deliveryId}) to queue`);
                 return res.status(500).json({ error: "Failed to enqueue webhook event" });
             }
 
-            console.log(`Status:       QUEUED (eventId: ${normalized.triggerId})`);
-            console.log(`----------------------------------------------------\n`);
+            console.log(`[API] Enqueued ${routingKey} [Delivery: ${deliveryId}] -> 202 Accepted`);
 
             return res.status(202).json({
                 received: true,
