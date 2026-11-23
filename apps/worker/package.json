@@ -11,9 +11,11 @@
   "dependencies": {
     "@thirdeye/analysis": "workspace:*",
     "@thirdeye/queue": "workspace:*",
-    "@thirdeye/types": "workspace:*"
+    "@thirdeye/types": "workspace:*",
+    "ioredis": "^6.1.0"
   },
   "devDependencies": {
+    "@types/ioredis": "^5.0.0",
     "@types/node": "^20",
     "tsx": "^4",
     "typescript": "^5"
