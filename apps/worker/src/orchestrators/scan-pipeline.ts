@@ -12,7 +12,10 @@ export async function executeScanPipeline(job: ScanJob): Promise<void> {
     let checkRunId: number | null = null;
 
     try {
-        console.log(`[Pipeline] Starting scan pipeline for Job ${job.jobId} (${job.repository.slug})`);
+        const shortJobId = job.jobId.slice(0, 8);
+        const shortSha = job.revisions.headSha.slice(0, 7);
+
+        console.log(`[Pipeline] Starting scan for ${job.repository.slug} (${shortSha}) [Job: ${shortJobId}]`);
 
         // Step 0: Create initial in_progress Check Run on GitHub
         if (owner && repo && job.revisions.headSha) {
@@ -21,31 +24,19 @@ export async function executeScanPipeline(job: ScanJob): Promise<void> {
 
         const workspace = await createJobWorkspace(job);
         try {
-
-            console.log(`[Pipeline] Workspace allocated at: ${workspace.workspacePath}`);
-
             await runnerClient.fetchSources(job, workspace);
 
             const scanResult: ScanResult = await runnerClient.runScanners(job, workspace);
-            console.log("[Pipeline] Full Scan Report Output:\n", JSON.stringify(scanResult, null, 2));
-            console.log(`[Pipeline] Scanners returned: ${scanResult.headFindings.length} findings in Head, ${scanResult.baseFindings.length} findings in Base`);
+            console.log(`[Pipeline] Scanned ${shortSha} — Head: ${scanResult.headFindings.length}, Base: ${scanResult.baseFindings.length}`);
 
             // Step 2: Compute Security Delta and Deployment Gate Verdict (@thirdeye/analysis)
             const delta: SecurityDelta = calculateSecurityDelta(scanResult.baseFindings, scanResult.headFindings);
             const gate = evaluateDeploymentGate(delta);
 
-            console.log("\n================ [SECURITY GATE VERDICT] ================");
-            console.log(`Verdict:        ${gate.verdict}`);
-            console.log(`Risk Score:     ${gate.score}`);
-            console.log(`New Regressions: ${delta.new.length}`);
-            console.log(`Resolved Issues: ${delta.resolved.length}`);
-            console.log(`Persistent Debt: ${delta.persistent.length}`);
-            console.log(`Worsened Issues: ${delta.worsened.length}`);
+            console.log(`[Verdict] Gate: ${gate.verdict.toUpperCase()} (Score: ${gate.score} | New: ${delta.new.length}, Resolved: ${delta.resolved.length}, Debt: ${delta.persistent.length})`);
             if (gate.reasons.length > 0) {
-                console.log("Reasons for Gate Decision:");
                 gate.reasons.forEach((reason) => console.log(`  - ${reason}`));
             }
-            console.log("=========================================================\n");
 
             // Step 3: Publish Verdict & Diff Annotations to GitHub (Checks API or Status + PR Comment)
             const [owner, repo] = job.repository.slug.split("/");
