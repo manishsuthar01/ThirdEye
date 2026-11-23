@@ -18,38 +18,32 @@ export const githubAdapter: WebhookAdapter = {
         const body = req.body;
         const repo = body?.repository;
 
-        console.log(`\n[GitHubAdapter] Processing event: "${event}"`);
-
         // Ignore ping events and malformed payloads without a repository
         if (event === "ping") {
-            console.log(`[GitHubAdapter] Ignored: Ping event received (hook setup confirmation)`);
             return null;
         }
         if (!repo) {
-            console.warn(`[GitHubAdapter] Ignored: Request payload has no repository metadata`);
+            console.warn(`[GitHubAdapter] Payload missing repository metadata`);
             return null;
         }
-
-        console.log(`[GitHubAdapter] Repository: ${repo.full_name}`);
 
         // 1. Pull Request Events
         if (event === "pull_request") {
             const action = body.action;
-            console.log(`[GitHubAdapter] PR Action: "${action}" (PR #${body.number})`);
 
             // Filter out non-code PR events (labels, assignments, reviews, etc.)
             if (!RELEVANT_PR_ACTIONS.has(action)) {
-                console.log(`[GitHubAdapter] Ignored: PR action "${action}" is not in code-scanning set (${Array.from(RELEVANT_PR_ACTIONS).join(", ")})`);
                 return null;
             }
 
             const pr = body.pull_request;
             if (!pr) {
-                console.warn(`[GitHubAdapter] Ignored: "pull_request" event payload missing pull_request object`);
+                console.warn(`[GitHubAdapter] "pull_request" event payload missing pull_request object`);
                 return null;
             }
 
-            console.log(`[GitHubAdapter] Accepted: PR #${body.number} [${action}] Base: ${pr.base?.ref} (${pr.base?.sha?.slice(0, 7)}) -> Head: ${pr.head?.ref} (${pr.head?.sha?.slice(0, 7)})`);
+            const headSha = pr.head?.sha?.slice(0, 7) || "unknown";
+            console.log(`[GitHubAdapter] Ingested PR #${body.number} [${action}] on ${repo.full_name} (${headSha})`);
 
             return {
                 provider: "github",
