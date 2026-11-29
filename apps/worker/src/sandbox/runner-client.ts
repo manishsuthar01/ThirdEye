@@ -29,8 +29,10 @@ export class DockerSandboxRunner implements SandboxRunnerClient {
             if (err.killed) {
                 throw new Error(`[Docker] Process timed out after ${timeoutMs / 1000}s`);
             }
-            const reason = err.stderr?.trim() || err.message;
-            throw new Error(`[Docker] Failed (exit code ${err.code}): ${reason}`);
+            const rawReason = (err.stderr || err.message || "Unknown error").trim();
+            const lines = rawReason.split(/\r?\n/).filter(Boolean);
+            const keyLine = lines.find((l: string) => /fatal error:|error:/i.test(l)) || lines[0] || "Unknown error";
+            throw new Error(`[Docker] Failed (exit ${err.code ?? "?"}): ${keyLine}`);
         }
     }
 
