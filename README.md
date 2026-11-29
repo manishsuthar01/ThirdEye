@@ -16,6 +16,8 @@ ThirdEye continuously monitors pull requests and deployments from GitHub and Ver
 
 - **Zero-Trust Compartmentalized Sandboxing**: Two-stage container execution separates network-enabled source fetching (`thirdeye-source-fetcher`) from an air-gapped, non-root, read-only scanning container (`thirdeye-scanner-runner` with `--network none`).
 - **Differential Delta Analysis**: Ignores pre-existing technical debt on the target branch and focuses exclusively on **net-new security regressions** introduced in the pull request.
+- **Idempotent Scan Deduplication & Caching**: Uses Redis key-value caching (`scan:result:{projectId}:{commitSha}`) with a 7-day TTL to instantly bypass expensive container execution on redundant PR events.
+- **Distributed Concurrency Guard**: Redis-backed mutex (`SET ... NX`) with atomic Lua script token validation prevents race conditions from simultaneous webhook triggers while guaranteeing safe lock releases.
 - **Automated Deployment Gate**: Evaluates risk scores using weighted severity scoring (Critical=10, High=5, Medium=2, Low=1) to deterministically output `BLOCK`, `WARN`, or `PASS`.
 - **Dual-Channel GitHub Feedback**: Automatically posts Commit Statuses (`success`/`failure`) and rich Markdown summary dashboards to GitHub Pull Requests, supporting both GitHub Apps and standard Personal Access Tokens.
 - **Air-Gapped Tooling**: Pre-caches Trivy vulnerability databases and OpenGrep SAST engines to run completely offline without external network dependencies.
@@ -32,7 +34,6 @@ GitHub PR Event (opened / synchronize / reopened)
                       ▼
 ┌────────────────────────────────────────────────────────┐
 │ apps/api: Fast Ingress Gateway (Express / Node.js)     │
-│ • Supports application/json and form-urlencoded        │
 │ • Validates payload & publishes to RabbitMQ            │
 └───────────────────────────┬────────────────────────────┘
                             │
@@ -46,7 +47,14 @@ GitHub PR Event (opened / synchronize / reopened)
                             ▼
 ┌────────────────────────────────────────────────────────┐
 │ apps/worker: Pipeline Orchestrator                     │
-│ • Allocates isolated ephemeral workspace on disk       │
+│                                                        │
+│ 1. Check Redis Cache: scan:result:{project}:{headSha}  │
+│    ├── [HIT]  ──► Return cached result & exit          │
+│    └── [MISS] ──► Continue                             │
+│                                                        │
+│ 2. Acquire Redis Distributed Lock (SET ... NX EX 150)  │
+│    ├── [BUSY] ──► Concurrency guard: Skip duplicate    │
+│    └── [OK]   ──► Proceed with scan                    │
 └───────────────────────────┬────────────────────────────┘
                             │
               ┌─────────────┴─────────────┐
@@ -73,8 +81,14 @@ GitHub PR Event (opened / synchronize / reopened)
        │ GitHub Gate Feedback         │       │ Async AI Pipeline (Gemini)   │
        │ • Sets Commit Status (Fast)  │       │ • Grounded Semantic Triage   │
        │ • Posts Initial PR Comment   │◄──────┤ • Reachability Analysis      │
-       └──────────────────────────────┘ (Appends│ • Patch Diff Synthesis      │
-                                        Remediation)└────────────────────────┘
+       └───────────────┬──────────────┘ (Appends│ • Patch Diff Synthesis      │
+                       │               Remediation)└────────────────────────┘
+                       ▼
+       ┌──────────────────────────────┐
+       │ Redis Memoization & Cleanup  │
+       │ • Cache result (TTL: 7d)     │
+       │ • Safe Lock Release (Lua)    │
+       └──────────────────────────────┘
 ```
 
 ---
@@ -108,6 +122,7 @@ thirdeye/
 - **pnpm**: `v9.x`
 - **Docker Desktop**: With Linux containers enabled
 - **RabbitMQ**: Running on port `5672` (or via `docker compose up -d rabbitmq`)
+- **Redis**: Running on port `6379` (or via `docker compose up -d redis`)
 
 ### 1. Install Dependencies
 
@@ -126,6 +141,7 @@ cp .env.example .env
 Ensure `.env` contains:
 ```ini
 RABBITMQ_URL=amqp://thirdeye:thirdeye@localhost:5672
+REDIS_URL=redis://localhost:6379
 API_PORT=4000
 GITHUB_TOKEN=your_personal_access_token_here
 ```
