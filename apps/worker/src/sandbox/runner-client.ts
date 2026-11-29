@@ -27,9 +27,12 @@ export class DockerSandboxRunner implements SandboxRunnerClient {
             return await execFileAsync('docker', args, { timeout: timeoutMs });
         } catch (err: any) {
             if (err.killed) {
-                throw new Error(`[Docker] Process timed out after ${timeoutMs}ms: docker ${args.join(" ")}`);
+                throw new Error(`[Docker] Process timed out after ${timeoutMs / 1000}s`);
             }
-            throw new Error(`[Docker] Failed with exit code ${err.code}: ${err.stderr || err.message}`);
+            const rawReason = (err.stderr || err.message || "Unknown error").trim();
+            const lines = rawReason.split(/\r?\n/).filter(Boolean);
+            const keyLine = lines.find((l: string) => /fatal error:|error:/i.test(l)) || lines[0] || "Unknown error";
+            throw new Error(`[Docker] Failed (exit ${err.code ?? "?"}): ${keyLine}`);
         }
     }
 
