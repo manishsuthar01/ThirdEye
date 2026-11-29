@@ -37,6 +37,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: thirdeye-redis
+    command: redis-server --maxmemory 256mb --maxmemory-policy volatile-lru
     ports:
       - "6379:6379"
     volumes:

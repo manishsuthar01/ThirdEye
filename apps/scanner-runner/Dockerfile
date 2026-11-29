@@ -18,10 +18,10 @@ RUN pnpm --filter @thirdeye/scanner-runner build
 # Stage 2: Hardened Runtime Container
 FROM node:20-alpine AS runner
 
-# Install dependencies, Trivy, and OpenGrep standalone musl binary
+# Install dependencies, Trivy, and OpenGrep standalone binary
 RUN apk add --no-cache curl bash git ca-certificates \
     && curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin \
-    && curl -fsSL -o /usr/local/bin/opengrep https://github.com/opengrep/opengrep/releases/latest/download/opengrep_musllinux_x86 \
+    && curl -fsSL -o /usr/local/bin/opengrep https://github.com/opengrep/opengrep/releases/latest/download/opengrep_linux_x86 \
     && chmod +x /usr/local/bin/opengrep
 
 # Create dedicated unprivileged non-root user (UID 10001) with home directory
