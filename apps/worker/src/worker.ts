@@ -2,25 +2,6 @@
  * ThirdEye Worker — Entry Point
  */
 
-import fs from "node:fs";
-import path from "node:path";
-
-// Automatically load root .env if present
-const possiblePaths = [
-  path.resolve(process.cwd(), ".env"),
-  path.resolve(process.cwd(), "../../.env"),
-  path.resolve(__dirname, "../../.env"),
-  path.resolve(__dirname, "../../../.env"),
-];
-
-for (const envPath of possiblePaths) {
-  if (fs.existsSync(envPath) && typeof (process as any).loadEnvFile === "function") {
-    (process as any).loadEnvFile(envPath);
-    console.log(`[ThirdEye Worker] Loaded environment variables from: ${envPath}`);
-    break;
-  }
-}
-
 import { queueManager } from "./lib/queue";
 import { redis } from "./lib/redis";
 import type { NormalizedWebhookEvent } from "./types/webHookEvent";
