@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "tsx --env-file-if-exists=../../.env watch src/worker.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/worker.ts",
     "build": "tsc",
     "start": "node --env-file-if-exists=../../.env dist/worker.js",
     "lint": "eslint src/"
   },
   "dependencies": {
     "@thirdeye/analysis": "workspace:*",
+    "@thirdeye/database": "workspace:*",
     "@thirdeye/queue": "workspace:*",
     "@thirdeye/types": "workspace:*",
     "ioredis": "^6.1.0"
