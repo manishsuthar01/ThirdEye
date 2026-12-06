@@ -102,6 +102,9 @@ importers:
       '@thirdeye/analysis':
         specifier: workspace:*
         version: link:../../packages/analysis
+      '@thirdeye/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@thirdeye/queue':
         specifier: workspace:*
         version: link:../../packages/queue
