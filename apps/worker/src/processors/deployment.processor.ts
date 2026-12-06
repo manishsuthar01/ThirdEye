@@ -39,7 +39,6 @@ export default async function processDeploymentEvent(
     const projectId = event.projectId || event.projectSlug;
     const cacheKey = `scan:result:${projectId}:${event.commitSha}`;
     const lockKey = `lock:scan:${projectId}:${event.commitSha}`;
-
     const cacheResult = await redis.get(cacheKey);
     if (cacheResult) {
         console.log(`[Cache] HIT for commit ${shortSha} — skipping duplicate scan.`);
