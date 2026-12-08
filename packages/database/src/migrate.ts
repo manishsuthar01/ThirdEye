@@ -1,5 +1,4 @@
-import { getPool } from "./index";
-import { withTransaction } from "./index";
+import { getPool, withTransaction } from "./client";
 
 import fs from "node:fs/promises"
 import path from "node:path";
