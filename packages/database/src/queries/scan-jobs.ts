@@ -49,7 +49,7 @@ export async function createScanJob(
             id, repository_id, trigger_id, status, pr_number, base_sha, head_sha
         )
         VALUES ($1, $2, $3, 'RUNNING', $4, $5, $6)
-        ON CONFLICT (trigger_id) DO NOTHING
+        ON CONFLICT (repository_id, trigger_id) DO NOTHING
         RETURNING *;
     `;
 
