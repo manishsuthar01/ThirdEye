@@ -10,6 +10,7 @@
 
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -36,6 +37,10 @@ export async function downloadAndExtractSnapshot(
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
+            // Ensure a clean target directory before each attempt
+            await fs.rm(targetDir, { recursive: true, force: true });
+            await fs.mkdir(targetDir, { recursive: true });
+
             const response = await fetch(url, {
                 headers: {
                     "User-Agent": "ThirdEye-SourceFetcher",
@@ -48,28 +53,44 @@ export async function downloadAndExtractSnapshot(
                 throw new Error(`[SourceFetcher] HTTP ${response.status} ${response.statusText}`);
             }
 
-            // Spawn GNU tar process to extract directly from HTTP stream
-            const tarProcess = spawn("tar", ["-xz", "-C", targetDir, "--strip-components=1"]);
+            // Spawn GNU tar with flags safe for non-root extraction on Windows Docker bind mounts
+            const tarProcess = spawn("tar", [
+                "-xz",
+                "--no-same-owner",
+                "--no-same-permissions",
+                "-m",
+                "-C", targetDir,
+                "--strip-components=1",
+            ]);
+
+            let tarStderr = "";
+            tarProcess.stderr.on("data", (chunk) => {
+                tarStderr += chunk.toString();
+            });
+
+            const exitPromise = new Promise<number>((resolve, reject) => {
+                tarProcess.on("error", reject);
+                tarProcess.on("close", (code) => resolve(code ?? 1));
+            });
 
             // @ts-ignore
             const nodeStream = Readable.fromWeb(response.body as any);
-            nodeStream.pipe(tarProcess.stdin);
 
-            await new Promise<void>((resolve, reject) => {
-                tarProcess.on("close", (code) => {
-                    if (code === 0) {
-                        console.log(`[SourceFetcher] Extracted snapshot into ${targetDir}`);
-                        resolve();
-                    } else {
-                        reject(new Error(`[SourceFetcher] tar process failed with exit code ${code}`));
-                    }
-                });
+            try {
+                await pipeline(nodeStream, tarProcess.stdin);
+            } catch (streamErr: any) {
+                const code = await exitPromise.catch(() => 1);
+                const details = tarStderr.trim().replace(/\r?\n+/g, "; ") || streamErr.message;
+                throw new Error(`[SourceFetcher] tar stream failed (exit ${code}): ${details}`);
+            }
 
-                tarProcess.on("error", (err) => {
-                    reject(new Error(`[SourceFetcher] Failed to spawn tar process: ${err.message}`));
-                });
-            });
+            const exitCode = await exitPromise;
+            if (exitCode !== 0) {
+                const details = tarStderr.trim().replace(/\r?\n+/g, "; ") || "no stderr output";
+                throw new Error(`[SourceFetcher] tar process failed (exit ${exitCode}): ${details}`);
+            }
 
+            console.log(`[SourceFetcher] Extracted snapshot into ${targetDir}`);
             return; // Success!
         } catch (err: any) {
             lastError = err;
