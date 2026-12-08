@@ -6,6 +6,7 @@ import { randomBytes, randomUUID, verify } from "crypto";
 import { executeScanPipeline } from "../orchestrators/scan-pipeline";
 
 import { redis, acquireLock, releaseLock } from "../lib/redis";
+import { upsertRepository, createScanJob, completeScanJob, failScanJob, saveScanFindings } from "@thirdeye/database";
 
 
 export default async function processDeploymentEvent(
@@ -40,17 +41,18 @@ export default async function processDeploymentEvent(
     const cacheKey = `scan:result:${projectId}:${event.commitSha}`;
     const lockKey = `lock:scan:${projectId}:${event.commitSha}`;
     const cacheResult = await redis.get(cacheKey);
+
     if (cacheResult) {
         console.log(`[Cache] HIT for commit ${shortSha} — skipping duplicate scan.`);
         return;
     }
 
     const lockToken = await acquireLock(lockKey, 150);
+
     if (!lockToken) {
         console.log(`[Lock] BUSY for commit ${shortSha} — already being scanned by another worker.`);
         return;
     }
-
     const job: ScanJob = {
         jobId: randomUUID(),
         repository: {
@@ -65,14 +67,63 @@ export default async function processDeploymentEvent(
         },
         timeoutMs: 20 * 60 * 1000,
     };
+    let scanJobCreated = false;
+    const startedAt = performance.now();
 
     try {
+        const repo = await upsertRepository({
+            githubRepoId: projectId,
+            slug: event.projectSlug
+        });
+
+        const createJob = await createScanJob({
+            id: job.jobId,
+            repositoryId: repo.id,
+            triggerId: event.triggerId,
+            prNumber,
+            baseSha,
+            headSha,
+        })
+        if (!createJob) {
+            console.log(`[DB] Duplicate trigger ${event.triggerId} — skipping scan.`);
+            return;
+        }
+        scanJobCreated = true;
+
         const result = await executeScanPipeline(job);
         if (result?.status === "SUCCESS") {
-            await redis.set(cacheKey, JSON.stringify(result), "EX", 604800);
+            await saveScanFindings({
+                repositoryId: repo.id,
+                scanJobId: job.jobId,
+                delta: result.delta,
+            });
+
+            await completeScanJob({
+                id: job.jobId,
+                verdict: result.verdict,
+                riskScore: result.score,
+                durationMs: performance.now() - startedAt,
+            });
+            const cachePayload = {
+                status: result.status,
+                verdict: result.verdict,
+                score: result.score,
+            };
+            await redis.set(cacheKey, JSON.stringify(cachePayload), "EX", 604800);
             console.log(`[Cache] SAVED result for commit ${shortSha} (TTL: 7d).`);
         }
     } catch (error: any) {
+        if (scanJobCreated) {
+            try {
+                await failScanJob({
+                    id: job.jobId,
+                    errorMessage: error?.message || "Unknown error",
+                    durationMs: performance.now() - startedAt,
+                });
+            } catch (dbErr: any) {
+                console.error(`[DB] Failed to mark job ${job.jobId} as FAILED:`, dbErr?.message);
+            }
+        }
         console.error(`[Pipeline] Failed for ${shortSha}: ${error?.message || "Unknown error"}`);
     } finally {
         try {
