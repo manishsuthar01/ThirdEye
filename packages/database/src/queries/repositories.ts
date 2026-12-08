@@ -1,4 +1,4 @@
-import { getPool } from "..";
+import { getPool } from "../client";
 
 export interface RepositoryRow {
     id: number;
