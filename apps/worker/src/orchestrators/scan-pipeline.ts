@@ -9,8 +9,9 @@ const checksClient = new GitHubChecksClient();
 
 export interface PipelineOutcome {
     status: "SUCCESS";
-    verdict: string;
+    verdict: "PASS" | "WARN" | "BLOCK";
     score: number;
+    delta: SecurityDelta;
 }
 
 export async function executeScanPipeline(job: ScanJob): Promise<PipelineOutcome> {
@@ -62,7 +63,7 @@ export async function executeScanPipeline(job: ScanJob): Promise<PipelineOutcome
             );
         }
 
-        return { status: "SUCCESS", verdict: gate.verdict, score: gate.score };
+        return { status: "SUCCESS", verdict: gate.verdict, score: gate.score, delta };
     } finally {
         await workspace.cleanup();
     }
