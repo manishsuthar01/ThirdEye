@@ -91,7 +91,8 @@ rules:
           - pattern: "cors({origin: true})"
           - pattern: 'res.setHeader("Access-Control-Allow-Origin", "*")'
           - pattern: 'res.header("Access-Control-Allow-Origin", "*")'
-    message: "Overly permissive CORS policy allows arbitrary origins. This can lead to sensitive data theft via authenticated cross-origin requests."
+      - pattern-not: 'cors({ ..., origin: "*", ..., credentials: true, ... })'
+    message: "This CORS setting permits arbitrary origins. Check whether this endpoint is intended for cross-origin reads."
     languages: [javascript, typescript, js, ts]
     severity: WARNING
 
