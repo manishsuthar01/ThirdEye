@@ -48,7 +48,7 @@ export interface NormalizedWebhookEvent {
 
 export type FindingSeverity = "critical" | "high" | "medium" | "low" | "info";
 export type FindingCategory = "sast" | "dependency" | "secret";
-export type FindingSource = "opengrep" | "trivy" | "thirdeye_auth";
+export type FindingSource = "opengrep" | "trivy" | "thirdeye_auth" | "thirdeye_files" | "thirdeye_config";
 
 export interface FindingLocation {
     file: string;
