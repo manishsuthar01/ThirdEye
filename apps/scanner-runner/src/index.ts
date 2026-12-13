@@ -16,6 +16,7 @@ import path from "node:path";
 import type { ScanResult, SecurityFinding } from "@thirdeye/types";
 import { runOpenGrep } from "./scanners/opengrep.scanner";
 import { runTrivy } from "./scanners/trivy.scanner";
+import { scanSnapshot } from "./scanners/snapshot.scanner";
 
 async function main(): Promise<void> {
     console.log("[ScannerRunner] Starting offline security analysis...");
@@ -37,21 +38,25 @@ async function main(): Promise<void> {
 
     // Run scans concurrently across Base and Head revisions
     console.log("[ScannerRunner] Launching concurrent scanners across base and head snapshots...");
-    const [baseOpenGrep, headOpenGrep, baseTrivy, headTrivy] = await Promise.all([
+    const [baseOpenGrep, headOpenGrep, baseTrivy, headTrivy, baseLocal, headLocal] = await Promise.all([
         runOpenGrep(baseDir),
         runOpenGrep(headDir),
         runTrivy(baseDir),
         runTrivy(headDir),
+        scanSnapshot(baseDir),
+        scanSnapshot(headDir),
     ]);
 
     const baseFindings: SecurityFinding[] = [
         ...baseOpenGrep.findings,
         ...baseTrivy.findings,
+        ...baseLocal,
     ];
 
     const headFindings: SecurityFinding[] = [
         ...headOpenGrep.findings,
         ...headTrivy.findings,
+        ...headLocal,
     ];
 
     const errors: string[] = [
