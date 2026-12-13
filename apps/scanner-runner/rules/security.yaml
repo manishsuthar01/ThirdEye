@@ -54,6 +54,8 @@ rules:
   # 3. SECRETS, CREDENTIALS & HARDCODED TOKENS
   # =========================================================================
   - id: javascript.lang.security.audit.hardcoded-jwt-secret
+    metadata:
+      category: secret
     patterns:
       - pattern-either:
           - pattern: jwt.sign($PAYLOAD, "...", ...)
@@ -63,11 +65,21 @@ rules:
     severity: ERROR
 
   - id: generic.security.audit.hardcoded-bearer-token
+    metadata:
+      category: secret
     patterns:
       - pattern-regex: "(Bearer\\s+[a-zA-Z0-9_\\-\\.~+/]+=*|ghp_[a-zA-Z0-9]{36}|xox[baprs]-[0-9a-zA-Z]{10,48}|AIza[0-9A-Za-z-_]{35})"
     message: "Potential hardcoded API token or OAuth bearer credential detected."
     languages: [javascript, typescript, js, ts, json, yaml]
     severity: ERROR
+
+  - id: json.security.audit.service-account-file
+    metadata:
+      category: secret
+    languages: [json]
+    pattern-regex: '"type"\s*:\s*"service_account"'
+    message: "Service-account JSON marker found. Check whether this file contains a private key before merging."
+    severity: WARNING
 
   # =========================================================================
   # 4. INSECURE NETWORKING & CORS CONFIGURATION

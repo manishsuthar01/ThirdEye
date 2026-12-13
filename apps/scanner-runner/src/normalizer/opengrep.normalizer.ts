@@ -1,5 +1,5 @@
 import type { FindingSeverity, SecurityFinding } from "@thirdeye/types";
-import { generateFingerprint } from "./fingerprint";
+import { generateFingerprint, snapshotRelativePath } from "./fingerprint";
 
 export function mapOpenGrepSeverity(severity: string): FindingSeverity {
     switch (severity?.toUpperCase()) {
@@ -27,9 +27,10 @@ export function normalizeOpenGrepFindings(rawJson: any, targetPrefix: string = "
     for (const result of rawJson.results) {
         const ruleId = result.check_id || "opengrep.unknown_rule";
         const rawPath = result.path || "";
-        const relativePath = rawPath.replace(new RegExp(`^${targetPrefix}/?`), "");
+        const relativePath = snapshotRelativePath(rawPath, targetPrefix);
         const lines = result.extra?.lines || "";
         const severity = mapOpenGrepSeverity(result.extra?.severity);
+        const isSecret = result.extra?.metadata?.category === "secret";
 
         const fingerprint = generateFingerprint(ruleId, relativePath, lines);
 
@@ -37,7 +38,7 @@ export function normalizeOpenGrepFindings(rawJson: any, targetPrefix: string = "
             fingerprint,
             ruleId,
             source: "opengrep",
-            category: "sast",
+            category: isSecret ? "secret" : "sast",
             severity,
             title: result.extra?.message?.split("\n")[0] || ruleId,
             description: result.extra?.message || "",
@@ -46,7 +47,7 @@ export function normalizeOpenGrepFindings(rawJson: any, targetPrefix: string = "
                 startLine: result.start?.line,
                 endLine: result.end?.line,
             },
-            evidence: lines ? [lines.trim()] : [],
+            evidence: lines && !isSecret ? [lines.trim()] : [],
             remediation: result.extra?.fix || undefined,
         });
     }
