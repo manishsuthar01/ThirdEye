@@ -4,9 +4,10 @@
     "module": "CommonJS",
     "moduleResolution": "node",
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "../.."
   },
   "include": [
-    "src/**/*"
+    "src/**/*",
+    "../../packages/analysis/src/ast/**/*"
   ]
 }

@@ -39,13 +39,13 @@ importers:
       '@thirdeye/types':
         specifier: workspace:*
         version: link:../../packages/types
+      typescript:
+        specifier: ^5
+        version: 5.9.3
     devDependencies:
       '@types/node':
         specifier: ^20
         version: 20.19.43
-      typescript:
-        specifier: ^5
-        version: 5.9.3
 
   apps/source-fetcher:
     dependencies:

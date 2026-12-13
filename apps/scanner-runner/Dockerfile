@@ -9,11 +9,13 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 # Copy monorepo manifests and root configurations
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/types ./packages/types
+COPY packages/analysis ./packages/analysis
 COPY apps/scanner-runner ./apps/scanner-runner
 
 # Install dependencies and build TypeScript into dist/
-RUN pnpm --filter @thirdeye/scanner-runner install --frozen-lockfile
+RUN pnpm --filter @thirdeye/scanner-runner --filter @thirdeye/analysis install --frozen-lockfile
 RUN pnpm --filter @thirdeye/scanner-runner build
+RUN cp -RL /app/apps/scanner-runner/node_modules/typescript /app/typescript-runtime
 
 # Stage 2: Hardened Runtime Container
 FROM node:20-alpine AS runner
@@ -45,6 +47,7 @@ COPY apps/scanner-runner/rules /rules
 
 # Copy compiled JavaScript from builder
 COPY --from=builder /app/apps/scanner-runner/dist ./dist
+COPY --from=builder /app/typescript-runtime ./node_modules/typescript
 COPY --from=builder /app/apps/scanner-runner/package.json ./package.json
 
 RUN chown -R 10001:10001 /app /rules /home/thirdeye
@@ -52,4 +55,4 @@ RUN chown -R 10001:10001 /app /rules /home/thirdeye
 # Drop privileges permanently to non-root user
 USER 10001:10001
 
-ENTRYPOINT ["node", "dist/index.js"]
+ENTRYPOINT ["node", "dist/apps/scanner-runner/src/index.js"]
