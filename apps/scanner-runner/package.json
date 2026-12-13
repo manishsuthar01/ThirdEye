@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "tsc",
+    "test": "tsc && node --test test/security.test.cjs",
     "start": "node dist/apps/scanner-runner/src/index.js",
     "lint": "eslint src/"
   },
