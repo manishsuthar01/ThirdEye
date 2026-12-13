@@ -18,34 +18,33 @@ export async function runOpenGrep(
         targetDir,
     ];
 
+    let stdout: string;
+    let findingsExit = false;
     try {
         console.log(`[OpenGrep] Scanning target: ${targetDir}...`);
-        const { stdout } = await execFileAsync("opengrep", args, {
+        ({ stdout } = await execFileAsync("opengrep", args, {
             maxBuffer: 50 * 1024 * 1024, // 50MB output buffer limit
             timeout: 120_000,
-        });
-
-        const rawJson = JSON.parse(stdout);
-        const findings = normalizeOpenGrepFindings(rawJson, targetDir);
-        console.log(`[OpenGrep] Completed for ${targetDir}: ${findings.length} findings.`);
-        return { findings };
+        }));
     } catch (err: any) {
-        // OpenGrep exits with code 1 if findings are found, or code 0 if none
-        if (err.stdout) {
-            try {
-                const rawJson = JSON.parse(err.stdout);
-                const findings = normalizeOpenGrepFindings(rawJson, targetDir);
-                return { findings };
-            } catch {
-                // Stdout was not valid JSON
-            }
+        if (err.code !== 1 || err.killed || err.signal || typeof err.stdout !== "string") {
+            return { findings: [], error: "OpenGrep execution failed." };
         }
-
-        console.warn(`[OpenGrep] Scanner execution failed or skipped: ${err.message}`);
-        return {
-            findings: [],
-            error: `OpenGrep failed: ${err.message}`,
-        };
+        stdout = err.stdout;
+        findingsExit = true;
+    }
+    try {
+        const report = JSON.parse(stdout);
+        if (!Array.isArray(report?.results) || (findingsExit && !report.results.length)) {
+            return { findings: [], error: "OpenGrep returned an incomplete report." };
+        }
+        const findings = normalizeOpenGrepFindings(report, targetDir);
+        if (report.errors?.some((item: { level?: string }) => item.level?.toLowerCase() === "error")) {
+            return { findings, error: "OpenGrep reported a scan error." };
+        }
+        return { findings };
+    } catch {
+        return { findings: [], error: "OpenGrep returned an unreadable report." };
     }
 }
 
