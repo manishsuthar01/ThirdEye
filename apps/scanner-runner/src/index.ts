@@ -59,16 +59,16 @@ async function main(): Promise<void> {
         ...headLocal,
     ];
 
-    const errors: string[] = [
-        baseOpenGrep.error,
-        headOpenGrep.error,
-        baseTrivy.error,
-        headTrivy.error,
-    ].filter((e): e is string => typeof e === "string");
+    const errors: string[] = [];
+    for (const [revision, scans] of [["base", [baseOpenGrep, baseTrivy]], ["head", [headOpenGrep, headTrivy]]] as const) {
+        for (const scan of scans) {
+            if (scan.error) errors.push(revision + ": " + scan.error);
+        }
+    }
 
     const scanResult: ScanResult = {
         jobId,
-        status: errors.length > 0 && headFindings.length === 0 && baseFindings.length === 0 ? "FAILED" : "SUCCESS",
+        status: errors.length ? "FAILED" : "SUCCESS",
         scannerMetadata: {
             opengrepVersion: "offline",
             trivyDbVersion: "preloaded",

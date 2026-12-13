@@ -25,26 +25,17 @@ export async function runTrivy(
         });
 
         const rawJson = JSON.parse(stdout);
+        // A clean Trivy report can omit Results when no targets were found.
+        const emptyReport = rawJson?.Results == null && typeof rawJson?.SchemaVersion === "number" &&
+            typeof rawJson?.ArtifactName === "string";
+        if (!Array.isArray(rawJson?.Results) && !emptyReport) {
+            return { findings: [], error: "Trivy returned an incomplete report." };
+        }
         const findings = normalizeTrivyFindings(rawJson, targetDir);
         console.log(`[Trivy] Completed for ${targetDir}: ${findings.length} findings.`);
         return { findings };
-    } catch (err: any) {
-        // If Trivy outputs valid JSON in stdout despite non-zero exit code
-        if (err.stdout) {
-            try {
-                const rawJson = JSON.parse(err.stdout);
-                const findings = normalizeTrivyFindings(rawJson, targetDir);
-                return { findings };
-            } catch {
-                // Not valid JSON
-            }
-        }
-
-        console.warn(`[Trivy] Scanner execution failed or skipped: ${err.message}`);
-        return {
-            findings: [],
-            error: `Trivy failed: ${err.message}`,
-        };
+    } catch {
+        return { findings: [], error: "Trivy failed to produce a readable report." };
     }
 }
 

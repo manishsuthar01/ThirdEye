@@ -1,5 +1,5 @@
 import { ScanJob, ScanResult, SecurityDelta } from "@thirdeye/types";
-import { createJobWorkspace } from "../sandbox/job-manager";
+import { createJobWorkspace, type EphemeralWorkspace } from "../sandbox/job-manager";
 import { DockerSandboxRunner } from "../sandbox/runner-client";
 import { calculateSecurityDelta, evaluateDeploymentGate, buildGitHubCheckPayload } from "@thirdeye/analysis";
 import { GitHubChecksClient } from "../services/github-checks.client";
@@ -27,13 +27,14 @@ export async function executeScanPipeline(job: ScanJob): Promise<PipelineOutcome
         checkRunId = await checksClient.createCheckRun(owner, repo, job.revisions.headSha);
     }
 
-    const workspace = await createJobWorkspace(job);
+    let workspace: EphemeralWorkspace | undefined;
     try {
+        workspace = await createJobWorkspace(job);
         await runnerClient.fetchSources(job, workspace);
 
         const scanResult: ScanResult = await runnerClient.runScanners(job, workspace);
-        if (!scanResult || scanResult.status !== "SUCCESS") {
-            throw new Error(`Scanner failed with status: ${scanResult?.status ?? "UNKNOWN"}`);
+        if (!scanResult || scanResult.status !== "SUCCESS" || scanResult.errors?.length) {
+            throw new Error("Incomplete scanner results for job " + job.jobId);
         }
 
         console.log(`[Pipeline] Scanned ${shortSha} — Head: ${scanResult.headFindings.length}, Base: ${scanResult.baseFindings.length}`);
@@ -64,7 +65,24 @@ export async function executeScanPipeline(job: ScanJob): Promise<PipelineOutcome
         }
 
         return { status: "SUCCESS", verdict: gate.verdict, score: gate.score, delta };
+    } catch (error) {
+        if (owner && repo && job.revisions.headSha) {
+            await checksClient.completeCheckRun(owner, repo, job.revisions.headSha,
+                job.revisions.prNumber, checkRunId, {
+                    name: "ThirdEye / Security Delta Gate",
+                    head_sha: job.revisions.headSha,
+                    status: "completed",
+                    conclusion: "failure",
+                    completed_at: new Date().toISOString(),
+                    output: {
+                        title: "ThirdEye could not complete the security comparison",
+                        summary: "The scan failed before ThirdEye could publish a security verdict. Job ID: " + job.jobId,
+                        annotations: [],
+                    },
+                });
+        }
+        throw error;
     } finally {
-        await workspace.cleanup();
+        await workspace?.cleanup();
     }
 }
