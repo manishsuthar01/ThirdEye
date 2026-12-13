@@ -2,6 +2,7 @@ import type ts from "typescript";
 import type { SecurityFinding } from "@thirdeye/types";
 import { checkRoutes } from "./routes";
 import { checkCors } from "./cors";
+import { checkJwt } from "./jwt";
 
 export interface AstRule {
     id: string;
@@ -20,5 +21,10 @@ export const registeredRules: AstRule[] = [{
     name: "CORS configuration",
     description: "Inspect literal Express CORS options and Next.js response header groups.",
     check: checkCors,
+}, {
+    id: "thirdeye.jwt",
+    name: "JWT verification options",
+    description: "Review explicit unsigned algorithms and disabled expiration checks in jsonwebtoken verification calls.",
+    check: checkJwt,
 }];
 
