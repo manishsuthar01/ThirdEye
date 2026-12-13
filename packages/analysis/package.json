@@ -9,10 +9,10 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@thirdeye/types": "workspace:*"
+    "@thirdeye/types": "workspace:*",
+    "typescript": "^5"
   },
   "devDependencies": {
-    "@types/node": "^20",
-    "typescript": "^5"
+    "@types/node": "^20"
   }
 }

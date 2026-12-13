@@ -1,4 +1,6 @@
-import type { SecurityFinding } from "../types";
+import ts from "typescript";
+import type { SecurityFinding } from "@thirdeye/types";
+import { registeredRules } from "./rules";
 
 /**
  * Runs AST-based deterministic security rules on source files.
@@ -8,7 +10,7 @@ export async function runAstAnalysis(
     filePath: string,
     fileContent: string
 ): Promise<SecurityFinding[]> {
-    // TODO: Parse source into AST and run registered AST rules
-    return [];
+    const file = ts.createSourceFile(filePath, fileContent, ts.ScriptTarget.Latest, true);
+    return registeredRules.flatMap(rule => rule.check(file, filePath));
 }
 
