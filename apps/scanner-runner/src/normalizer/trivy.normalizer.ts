@@ -1,5 +1,5 @@
 import type { FindingSeverity, SecurityFinding } from "@thirdeye/types";
-import { generateFingerprint } from "./fingerprint";
+import { generateFingerprint, snapshotRelativePath } from "./fingerprint";
 
 export function mapTrivySeverity(severity: string): FindingSeverity {
     switch (severity?.toUpperCase()) {
@@ -40,7 +40,7 @@ export function normalizeTrivyFindings(rawJson: any, targetPrefix: string = ""):
 
     for (const target of rawJson.Results) {
         const rawTarget = target.Target || "";
-        const relativePath = rawTarget.replace(new RegExp(`^${targetPrefix}/?`), "");
+        const relativePath = snapshotRelativePath(rawTarget, targetPrefix);
 
         // 1. Dependency Vulnerabilities (SCA)
         if (Array.isArray(target.Vulnerabilities)) {

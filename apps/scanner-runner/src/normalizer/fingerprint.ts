@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
 
+export function snapshotRelativePath(file: string, root: string): string {
+    const normalized = file.replace(/\\/g, "/");
+    const prefix = root.replace(/\\/g, "/").replace(/\/+$/, "") + "/";
+    return root && normalized.startsWith(prefix) ? normalized.slice(prefix.length) : normalized;
+}
+
 /**
  * Generates a stable, resilient SHA-256 fingerprint for a finding.
  *
@@ -16,7 +22,7 @@ export function generateFingerprint(
     // Normalize path separators to forward slashes and strip input prefixes
     const normalizedPath = filePath
         .replace(/\\/g, "/")
-        .replace(/^(\/input\/)?(base|head)\//, "");
+        .replace(/^\/input\/(?:base|head)\//, "");
 
     // Sanitize snippet by trimming whitespace to tolerate minor formatting changes
     const sanitizedSnippet = evidenceSnippet.trim().replace(/\s+/g, " ");
