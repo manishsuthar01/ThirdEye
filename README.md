@@ -221,3 +221,5 @@ Benchmark runs generate:
 - `benchmark-results.json`: Full environment specs, per-run timings, and statistical medians.
 - `benchmark-report.md`: Executive summary table with median durations and min-max ranges.
 - `benchmark-results.csv`: Flattened tabular export for spreadsheets.
+
+Scanner provider setup, snapshot rotation and opt-in verification are documented in [Scanner execution](docs/sandbox-providers.md).
