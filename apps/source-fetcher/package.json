@@ -14,6 +14,12 @@
   "devDependencies": {
     "@types/node": "^20",
     "typescript": "^5"
+  },
+  "exports": {
+    "./archive": {
+      "types": "./dist/archive.d.ts",
+      "default": "./dist/archive.js"
+    }
   }
 }
 
