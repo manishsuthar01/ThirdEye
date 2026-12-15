@@ -5,10 +5,14 @@
   "scripts": {
     "dev:web": "pnpm --filter @thirdeye/web dev",
     "dev:api": "pnpm --filter @thirdeye/api dev",
-    "dev:worker": "pnpm --filter @thirdeye/worker dev",
+    "dev:worker": "pnpm --filter @thirdeye/pull-request-scan-worker dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
-    "clean": "pnpm -r exec rm -rf dist .next node_modules"
+    "clean": "pnpm -r exec rm -rf dist .next node_modules",
+    "sandbox:prepare": "pnpm --filter @thirdeye/source-fetcher build && pnpm --filter @thirdeye/scanner-runner build && pnpm --filter @thirdeye/pull-request-scan-worker sandbox:manage prepare",
+    "sandbox:refresh-db": "pnpm --filter @thirdeye/pull-request-scan-worker sandbox:manage refresh-db",
+    "sandbox:test": "pnpm --filter @thirdeye/source-fetcher build && pnpm --filter @thirdeye/scanner-runner test && pnpm --filter @thirdeye/pull-request-scan-worker test:sandbox",
+    "sandbox:test:live": "pnpm --filter @thirdeye/pull-request-scan-worker test:live"
   },
   "devDependencies": {
     "typescript": "^5"

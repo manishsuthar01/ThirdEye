@@ -1,24 +1,29 @@
 {
-  "name": "@thirdeye/worker",
+  "name": "@thirdeye/pull-request-scan-worker",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/worker.ts",
     "build": "tsc",
-    "start": "node --env-file-if-exists=../../.env dist/worker.js",
-    "lint": "eslint src/"
+    "start": "tsx --env-file-if-exists=../../.env src/worker.ts",
+    "lint": "eslint src/",
+    "sandbox:manage": "tsx --env-file-if-exists=../../.env src/sandbox/provision.ts",
+    "test:sandbox": "tsx --test test/*.test.ts",
+    "test:live": "tsx --env-file-if-exists=../../.env --test test/live.test.ts test/pipeline.test.ts"
   },
   "dependencies": {
     "@thirdeye/analysis": "workspace:*",
     "@thirdeye/database": "workspace:*",
     "@thirdeye/queue": "workspace:*",
     "@thirdeye/types": "workspace:*",
-    "ioredis": "^6.1.0"
+    "@vercel/sandbox": "5.3.1",
+    "ioredis": "^6.1.0",
+    "@thirdeye/source-fetcher": "workspace:*",
+    "tsx": "^4"
   },
   "devDependencies": {
     "@types/ioredis": "^5.0.0",
     "@types/node": "^20",
-    "tsx": "^4",
     "typescript": "^5"
   }
 }
