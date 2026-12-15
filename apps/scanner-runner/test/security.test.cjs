@@ -132,9 +132,9 @@ test("compiled runner includes findings and rejects incomplete snapshot comparis
         '};',
     ].join("\n"));
     const entry = require.resolve("../dist/apps/scanner-runner/src/index.js");
-    async function run(scenario) {
+    async function run(scenario, revision = "") {
         await promisify(execFile)(process.execPath, ["--require", preload, entry], {
-            env: { ...process.env, INPUT_DIR: root, OUT_DIR: root, JOB_ID: "local-fixture", THIRDEYE_TEST_SCENARIO: scenario },
+            env: { ...process.env, INPUT_DIR: root, OUT_DIR: root, JOB_ID: "local-fixture", SCAN_REVISION: revision, THIRDEYE_TEST_SCENARIO: scenario },
         });
         return JSON.parse(await fs.readFile(path.join(root, "results.json"), "utf8"));
     }
@@ -142,6 +142,11 @@ test("compiled runner includes findings and rejects incomplete snapshot comparis
     assert.equal(result.status, "SUCCESS", result.errors?.join("\n"));
     assert.equal(result.jobId, "local-fixture");
     assert.deepEqual(result.baseFindings.map(f => f.ruleId).sort(), ["example.external", "thirdeye.files.dotenv"]);
+    const baseOnly = await run("empty-trivy", "base");
+    const headOnly = await run("empty-trivy", "head");
+    assert.deepEqual(baseOnly.baseFindings, result.baseFindings);
+    assert.deepEqual(headOnly.headFindings, result.headFindings);
+    assert.deepEqual([baseOnly.headFindings, headOnly.baseFindings], [[], []]);
     const base = new Set(result.baseFindings.map(f => f.fingerprint));
     assert.deepEqual(result.headFindings.filter(f => !base.has(f.fingerprint)).map(f => f.ruleId), ["thirdeye.routes.missing-auth"]);
     for (const scenario of ["failed-process", "invalid-report", "rule-error"]) {

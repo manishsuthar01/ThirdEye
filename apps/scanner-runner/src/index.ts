@@ -1,7 +1,7 @@
 /**
  * Scanner Runner Entry Point
  *
- * Environment: Strictly offline (--network none), read-only rootfs, non-root user.
+ * Environment: Offline, read-only input, unprivileged scanner user.
  *
  * Responsibilities:
  * 1. Read input snapshots from /input/base and /input/head.
@@ -13,7 +13,8 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { ScanResult, SecurityFinding } from "@thirdeye/types";
+import type { ScanResult } from "@thirdeye/types";
+import { validateFreshness, MAX_OUTPUT_BYTES } from "../../../packages/types/src/scanner-policy";
 import { runOpenGrep } from "./scanners/opengrep.scanner";
 import { runTrivy } from "./scanners/trivy.scanner";
 import { scanSnapshot } from "./scanners/snapshot.scanner";
@@ -28,50 +29,36 @@ async function main(): Promise<void> {
     const baseDir = path.join(inputDir, "base");
     const headDir = path.join(inputDir, "head");
 
-    // Verify input directories exist
-    try {
-        await fs.access(baseDir);
-        await fs.access(headDir);
-    } catch {
-        throw new Error(`[ScannerRunner] Input directories not found at ${baseDir} or ${headDir}`);
+    let dbVersion = "preloaded";
+    if (process.env.TRIVY_CACHE_DIR) {
+        const metadata = JSON.parse(await fs.readFile(path.join(process.env.TRIVY_CACHE_DIR, "db/metadata.json"), "utf8"));
+        if (metadata.Version !== 2) throw new Error("Unknown Trivy database schema");
+        validateFreshness(metadata.UpdatedAt);
+        dbVersion = metadata.UpdatedAt;
     }
+    const revision = process.env.SCAN_REVISION;
+    if (revision && revision !== "base" && revision !== "head") throw new Error("Invalid SCAN_REVISION");
 
-    // Run scans concurrently across Base and Head revisions
-    console.log("[ScannerRunner] Launching concurrent scanners across base and head snapshots...");
-    const [baseOpenGrep, headOpenGrep, baseTrivy, headTrivy, baseLocal, headLocal] = await Promise.all([
-        runOpenGrep(baseDir),
-        runOpenGrep(headDir),
-        runTrivy(baseDir),
-        runTrivy(headDir),
-        scanSnapshot(baseDir),
-        scanSnapshot(headDir),
-    ]);
-
-    const baseFindings: SecurityFinding[] = [
-        ...baseOpenGrep.findings,
-        ...baseTrivy.findings,
-        ...baseLocal,
-    ];
-
-    const headFindings: SecurityFinding[] = [
-        ...headOpenGrep.findings,
-        ...headTrivy.findings,
-        ...headLocal,
-    ];
-
-    const errors: string[] = [];
-    for (const [revision, scans] of [["base", [baseOpenGrep, baseTrivy]], ["head", [headOpenGrep, headTrivy]]] as const) {
-        for (const scan of scans) {
-            if (scan.error) errors.push(revision + ": " + scan.error);
-        }
+    async function scan(dir: string, label: string) {
+        if (revision && revision !== label) return { findings: [], errors: [] };
+        await fs.access(dir);
+        const [opengrep, trivy, local] = await Promise.all([runOpenGrep(dir), runTrivy(dir), scanSnapshot(dir)]);
+        return {
+            findings: [...opengrep.findings, ...trivy.findings, ...local],
+            errors: [opengrep, trivy].flatMap(scan => scan.error ? [label + ": " + scan.error] : []),
+        };
     }
+    const [base, head] = await Promise.all([scan(baseDir, "base"), scan(headDir, "head")]);
+    const baseFindings = base.findings;
+    const headFindings = head.findings;
+    const errors = [...base.errors, ...head.errors];
 
     const scanResult: ScanResult = {
         jobId,
         status: errors.length ? "FAILED" : "SUCCESS",
         scannerMetadata: {
             opengrepVersion: "offline",
-            trivyDbVersion: "preloaded",
+            trivyDbVersion: dbVersion,
             scannedAt: new Date().toISOString(),
         },
         baseFindings,
@@ -82,7 +69,9 @@ async function main(): Promise<void> {
     // Ensure output directory exists and write results.json
     await fs.mkdir(outDir, { recursive: true });
     const resultsPath = path.join(outDir, "results.json");
-    await fs.writeFile(resultsPath, JSON.stringify(scanResult, null, 2), "utf8");
+    const json = JSON.stringify(scanResult);
+    if (Buffer.byteLength(json) > MAX_OUTPUT_BYTES) throw new Error("Scanner output exceeds size limit");
+    await fs.writeFile(resultsPath, json, "utf8");
 
     console.log(`[ScannerRunner] Analysis complete. Base findings: ${baseFindings.length}, Head findings: ${headFindings.length}`);
     console.log(`[ScannerRunner] Results successfully written to ${resultsPath}`);
