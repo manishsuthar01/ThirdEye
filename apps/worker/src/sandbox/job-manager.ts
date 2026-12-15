@@ -11,18 +11,18 @@ export interface EphemeralWorkspace {
     cleanup: () => Promise<void>;
 }
 
-export async function createJobWorkspace(job: ScanJob): Promise<EphemeralWorkspace> {
-    const workspacePath = await fs.mkdtemp(path.join(os.tmpdir(), `thirdeye-job-${job.jobId}-`));
+export async function createJobWorkspace(_job: ScanJob): Promise<EphemeralWorkspace> {
+    const workspacePath = await fs.mkdtemp(path.join(os.tmpdir(), "thirdeye-job-"));
     const baseDir = path.join(workspacePath, "base");
     const headDir = path.join(workspacePath, "head");
     const outDir = path.join(workspacePath, "out");
 
-    await Promise.all([
-        fs.mkdir(outDir, { recursive: true }),
-        fs.mkdir(baseDir, { recursive: true }),
-        fs.mkdir(headDir, { recursive: true }),
-
-    ]);
+    try {
+        for (const directory of [baseDir, headDir, outDir]) await fs.mkdir(directory);
+    } catch (error) {
+        await fs.rm(workspacePath, { recursive: true, force: true });
+        throw error;
+    }
 
     return {
         workspacePath,
