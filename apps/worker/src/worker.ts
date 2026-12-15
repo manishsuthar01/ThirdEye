@@ -1,40 +1,32 @@
-/**
- * ThirdEye Worker — Entry Point
- */
-
+import { pingDatabase, runMigration } from "@thirdeye/database";
+import type { NormalizedWebhookEvent } from "@thirdeye/types";
 import { queueManager } from "./lib/queue";
 import { redis } from "./lib/redis";
-import { pingDatabase, runMigration } from "@thirdeye/database";
-import type { NormalizedWebhookEvent } from "./types/webHookEvent";
-import processDeploymentEvent from "./processors/deployment.processor";
+import { handlePullRequestScan } from "./processors/pull-request-scan.processor";
+import { sandboxConfig } from "./sandbox/config";
+import { initializeRunner } from "./sandbox/runner-factory";
 
-
-const CONCURRENCY: number = Number(process.env.WORKER_CONCURRENCY) || 5;
-
-
-async function bootstrap() {
+async function startPullRequestScanWorker() {
+  const config = sandboxConfig();
   await pingDatabase();
   await runMigration();
 
   await redis.connect();
   const pong = await redis.ping();
-  console.log(`[ThirdEye Worker] Redis Ping response: ${pong}`);
+  console.log(`[Pull Request Scan Worker] Redis ping: ${pong}`);
 
+  const { runner, concurrency } = await initializeRunner(config);
   await queueManager.start();
   await queueManager.createConsumer<NormalizedWebhookEvent>(
     "deployments_queue",
     "deployment.#",
-    processDeploymentEvent,
-    CONCURRENCY
-  )
-
-
-  console.log(
-    `[ThirdEye Worker] Starting with concurrency: ${CONCURRENCY}`
+    (event) => handlePullRequestScan(event, runner),
+    concurrency
   );
+  console.log(`[Pull Request Scan Worker] Listening for events with concurrency ${concurrency}`);
 }
 
-bootstrap().catch((err) => {
-  console.error("[ThirdEye Worker] Failed to start:", err);
+startPullRequestScanWorker().catch((error) => {
+  console.error("[Pull Request Scan Worker] Failed to start:", error);
   process.exit(1);
 });
