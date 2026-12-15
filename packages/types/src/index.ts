@@ -107,3 +107,5 @@ export interface ScanResult {
     headFindings: SecurityFinding[];
     errors?: string[];
 }
+
+export { MAX_DB_AGE, MAX_OUTPUT_BYTES, validateFreshness } from "./scanner-policy";
