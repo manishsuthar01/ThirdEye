@@ -13,6 +13,10 @@ export async function runTrivy(
         "--format", "json",
         "--skip-db-update",
         "--offline-scan",
+        "--skip-java-db-update",
+        "--skip-check-update",
+        "--skip-version-check",
+        "--cache-backend", "memory",
         "--scanners", "vuln,secret",
         targetDir,
     ];

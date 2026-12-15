@@ -8,6 +8,7 @@
   },
   "include": [
     "src/**/*",
-    "../../packages/analysis/src/ast/**/*"
+    "../../packages/analysis/src/ast/**/*",
+    "../../packages/types/src/scanner-policy.ts"
   ]
 }
