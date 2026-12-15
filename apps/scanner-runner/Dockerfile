@@ -4,7 +4,7 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 # Enable pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
 # Copy monorepo manifests and root configurations
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
@@ -21,10 +21,10 @@ RUN cp -RL /app/apps/scanner-runner/node_modules/typescript /app/typescript-runt
 FROM node:20-alpine AS runner
 
 # Install dependencies, Trivy, and OpenGrep standalone binary
-RUN apk add --no-cache curl bash git ca-certificates \
-    && curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin \
-    && curl -fsSL -o /usr/local/bin/opengrep https://github.com/opengrep/opengrep/releases/latest/download/opengrep_linux_x86 \
-    && chmod +x /usr/local/bin/opengrep
+COPY apps/scanner-runner/install-binaries.sh /tmp/install-binaries.sh
+RUN apk add --no-cache curl bash git ca-certificates coreutils \
+    && sed -i 's/\r$//' /tmp/install-binaries.sh \
+    && sh /tmp/install-binaries.sh musllinux
 
 # Create dedicated unprivileged non-root user (UID 10001) with home directory
 RUN addgroup -g 10001 thirdeye \
@@ -33,7 +33,7 @@ RUN addgroup -g 10001 thirdeye \
 # Pre-initialize scanner caches during build (while network is available)
 # so the container works fully offline at runtime (--network none)
 USER thirdeye
-ENV HOME=/home/thirdeye
+ENV HOME=/home/thirdeye TRIVY_CACHE_DIR=/home/thirdeye/.cache/trivy
 RUN trivy image --download-db-only \
     && opengrep --version
 
@@ -50,7 +50,7 @@ COPY --from=builder /app/apps/scanner-runner/dist ./dist
 COPY --from=builder /app/typescript-runtime ./node_modules/typescript
 COPY --from=builder /app/apps/scanner-runner/package.json ./package.json
 
-RUN chown -R 10001:10001 /app /rules /home/thirdeye
+RUN chmod -R a+rX,go-w /app /rules
 
 # Drop privileges permanently to non-root user
 USER 10001:10001
