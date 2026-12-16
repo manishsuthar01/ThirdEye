@@ -114,3 +114,44 @@ export async function failScanJob(
     const { rows } = await getPool().query<ScanJobRow>(sql, values);
     return rows[0] ?? null;
 }
+
+export interface RecentScanJobRow {
+    id: string;
+    repository_slug: string;
+    pr_number: number | null;
+    status: ScanJobStatus;
+    verdict: ScanVerdict | null;
+    risk_score: number | null;
+    duration_ms: number | null;
+    head_sha: string;
+    findings_count: number;
+    created_at: Date;
+    completed_at: Date | null;
+}
+
+export async function listRecentScanJobs(limit = 20): Promise<RecentScanJobRow[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+    const sql = `
+        SELECT
+            sj.id,
+            r.slug AS repository_slug,
+            sj.pr_number,
+            sj.status,
+            sj.verdict,
+            sj.risk_score,
+            sj.duration_ms,
+            sj.head_sha,
+            COUNT(sf.finding_id)::int AS findings_count,
+            sj.created_at,
+            sj.completed_at
+        FROM scan_jobs sj
+        JOIN repositories r ON r.id = sj.repository_id
+        LEFT JOIN scan_findings sf ON sf.scan_job_id = sj.id
+        GROUP BY sj.id, r.slug
+        ORDER BY sj.created_at DESC
+        LIMIT $1;
+    `;
+
+    const { rows } = await getPool().query<RecentScanJobRow>(sql, [safeLimit]);
+    return rows;
+}
