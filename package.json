@@ -15,11 +15,17 @@
     "sandbox:test:live": "pnpm --filter @thirdeye/pull-request-scan-worker test:live"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "typescript": "^5"
   },
   "engines": {
     "node": ">=20",
     "pnpm": ">=9"
   },
-  "packageManager": "pnpm@9.15.0"
+  "packageManager": "pnpm@9.15.0",
+  "dependencies": {
+    "@neon/config": "^1.16.0",
+    "@neon/env": "^2.1.27",
+    "pg": "^8.23.1"
+  }
 }
