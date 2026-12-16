@@ -6,6 +6,7 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/worker.ts",
     "build": "tsc",
     "start": "tsx --env-file-if-exists=../../.env src/worker.ts",
+    "start:render": "tsx --env-file-if-exists=../../.env src/health-server.ts",
     "lint": "eslint src/",
     "sandbox:manage": "tsx --env-file-if-exists=../../.env src/sandbox/provision.ts",
     "test:sandbox": "tsx --test test/*.test.ts",
