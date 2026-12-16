@@ -9,26 +9,34 @@ import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
 import { config } from "../config";
 
-export function verifyGitHubWebHook(req: Request, res: Response, next: NextFunction) {
+export interface RawBodyRequest extends Request {
+    rawBody?: Buffer;
+}
 
-    if (!config.github.webhookSecret) {
+export function verifyGitHubWebHook(req: RawBodyRequest, res: Response, next: NextFunction) {
+    const webhookSecret = process.env.GITHUB_APP_WEBHOOK_SECRET || config.github.webhookSecret;
+
+    if (!webhookSecret) {
+        if (process.env.NODE_ENV === "production") {
+            return res.status(500).json({ error: "GitHub webhook secret is not configured" });
+        }
         return next();
     }
 
-    const signature = req.headers["x-hub-signature-256"] as string
-    const rawBody = JSON.stringify(req.body);
-    const header = req.headers["x-github-event"] as string;
-
-    if (!signature) {
-        return res.status(401).json({ error: "Missing webhook signature" });
+    const signature = req.header("x-hub-signature-256");
+    if (!signature || !signature.startsWith("sha256=")) {
+        return res.status(401).json({ error: "Missing or malformed webhook signature" });
     }
 
-    const hmac = crypto.createHmac("sha256", config.github.webhookSecret);
+    if (!req.rawBody) {
+        return res.status(401).json({ error: "Missing raw request body for signature verification" });
+    }
 
-    const calculatedSignature = `sha256=${hmac.update(rawBody).digest("hex")}`;
+    const hmac = crypto.createHmac("sha256", webhookSecret);
+    const calculatedSignature = `sha256=${hmac.update(req.rawBody).digest("hex")}`;
 
-    const sigBuf = Buffer.from(signature);
-    const calcBuf = Buffer.from(calculatedSignature);
+    const sigBuf = Buffer.from(signature, "utf8");
+    const calcBuf = Buffer.from(calculatedSignature, "utf8");
     if (sigBuf.length !== calcBuf.length) {
         return res.status(401).json({ error: "Invalid GitHub webhook signature" });
     }
@@ -37,6 +45,5 @@ export function verifyGitHubWebHook(req: Request, res: Response, next: NextFunct
         return res.status(401).json({ error: "Invalid GitHub webhook signature" });
     }
 
-    next()
-
+    next();
 }
