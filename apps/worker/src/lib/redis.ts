@@ -1,9 +1,25 @@
 // import dotenv from "dotenv"
 // dotenv.config();
 
-import Redis from "ioredis"
-const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379"
-import { randomUUID } from "node:crypto"; // it uses a lib uv thread 
+import Redis from "ioredis";
+import { randomUUID } from "node:crypto"; // it uses a lib uv thread
+
+export function resolveRedisUrl(): string {
+    if (process.env.REDIS_URL) {
+        return process.env.REDIS_URL;
+    }
+
+    const restUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const restToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (restUrl && restToken) {
+        const { hostname } = new URL(restUrl);
+        return `rediss://default:${encodeURIComponent(restToken)}@${hostname}:6379`;
+    }
+
+    return "redis://localhost:6379";
+}
+
+const REDIS_URL = resolveRedisUrl();
 
 export const redis = new Redis(REDIS_URL, {
     maxRetriesPerRequest: 3,
@@ -12,7 +28,7 @@ export const redis = new Redis(REDIS_URL, {
         return delay;
     },
     lazyConnect: true,
-})
+});
 
 // lua script 
 const RELEASE_LOCK_LUA = `
