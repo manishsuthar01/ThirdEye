@@ -8,6 +8,8 @@
 // --- Client & Transactions ---
 export {
     getPool,
+    createDirectPool,
+    withPoolTransaction,
     withTransaction,
     pingDatabase,
     closeDatabase,
@@ -28,9 +30,11 @@ export {
     createScanJob,
     completeScanJob,
     failScanJob,
+    listRecentScanJobs,
 } from "./queries/scan-jobs";
 export type {
     ScanJobRow,
+    RecentScanJobRow,
     ScanJobStatus,
     ScanVerdict,
     CreateScanJobInput,
