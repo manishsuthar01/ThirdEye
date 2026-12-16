@@ -1,15 +1,26 @@
 import express from "express";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import webhookRouter from "./modules/routes";
+import type { RawBodyRequest } from "./middleware/verify-github";
 import { queueManager } from "./lib/queue";
 
-const PORT = process.env.API_PORT || 4000;
+const PORT = Number(process.env.PORT || process.env.API_PORT) || 4000;
 const HOST = process.env.API_HOST || "0.0.0.0";
 
 const app = express();
 
+function captureRawBody(
+  req: IncomingMessage,
+  _res: ServerResponse,
+  buf: Buffer
+) {
+  (req as RawBodyRequest).rawBody = buf;
+}
+
 // Parse both raw application/json and GitHub's application/x-www-form-urlencoded
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// while retaining exact wire bytes for X-Hub-Signature-256 HMAC verification.
+app.use(express.json({ verify: captureRawBody }));
+app.use(express.urlencoded({ extended: true, verify: captureRawBody }));
 
 // If GitHub sends urlencoded format, the JSON payload is wrapped inside req.body.payload
 app.use((req, _res, next) => {
